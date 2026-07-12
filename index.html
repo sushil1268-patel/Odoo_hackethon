@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>AssetFlow - Enterprise Asset Management</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet"/>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f4f7fc;
+            color: #1a2639;
+            line-height: 1.5;
+        }
+        :root {
+            --primary: #2a4b7c;
+            --primary-light: #3b6a9e;
+            --primary-dark: #1d3457;
+            --accent: #e67e22;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --gray: #7f8c8d;
+            --light-gray: #ecf0f1;
+            --border: #dce1e8;
+            --shadow: 0 4px 12px rgba(0,0,0,0.08);
+            --radius: 12px;
+        }
+        a { text-decoration: none; color: inherit; }
+        button { cursor: pointer; font-family: inherit; }
+        input, select, textarea { font-family: inherit; }
+
+        .app-container {
+            display: flex;
+            min-height: 100vh;
+        }
+        .sidebar {
+            width: 260px;
+            background: #ffffff;
+            border-right: 1px solid var(--border);
+            padding: 24px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            overflow-y: auto;
+            z-index: 100;
+            transition: transform 0.25s ease;
+        }
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 1.3rem;
+            color: var(--primary);
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 16px;
+        }
+        .sidebar-brand i { font-size: 1.6rem; color: var(--accent); }
+        .nav-item {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding: 10px 14px;
+            border-radius: 10px;
+            color: #2c3e50;
+            font-weight: 500;
+            transition: background 0.2s;
+            cursor: pointer;
+        }
+        .nav-item i { width: 22px; font-size: 1.1rem; color: var(--gray); }
+        .nav-item:hover { background: var(--light-gray); }
+        .nav-item.active { background: var(--primary); color: white; }
+        .nav-item.active i { color: white; }
+        .nav-item .badge {
+            margin-left: auto;
+            background: var(--danger);
+            color: white;
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 20px;
+        }
+        .nav-item.disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 16px;
+            border-top: 1px solid var(--border);
+            font-size: 0.85rem;
+            color: var(--gray);
+        }
+
+        .main-content {
+            margin-left: 260px;
+            flex: 1;
+            padding: 24px 32px 40px;
+            min-height: 100vh;
+        }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .topbar h1 { font-size: 1.8rem; font-weight: 600; }
+        .topbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        .topbar-actions .avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--primary-light);
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            cursor: pointer;
+            position: relative;
+        }
+        .topbar-actions .avatar:hover .avatar-popup {
+            display: block;
+        }
+        .avatar-popup {
+            display: none;
+            position: absolute;
+            top: 50px;
+            right: 0;
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: 0 10px 40px rgba(0,0,0,0.15);
+            padding: 16px 20px;
+            min-width: 180px;
+            z-index: 50;
+            border: 1px solid var(--border);
+        }
+        .avatar-popup .name { font-weight: 600; font-size: 1rem; color: #1a2639; }
+        .avatar-popup .role { font-size: 0.85rem; color: var(--gray); margin-top: 2px; }
+        .avatar-popup .email { font-size: 0.8rem; color: var(--gray); margin-top: 4px; }
+        .btn {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 500;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--light-gray);
+            color: #1a2639;
+            transition: 0.2s;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:hover { background: var(--primary-dark); }
+        .btn-success { background: var(--success); color: white; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); }
+        .btn-sm { padding: 4px 12px; font-size: 0.85rem; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 16px;
+            margin-bottom: 28px;
+        }
+        .kpi-card {
+            background: white;
+            padding: 18px 20px;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+        }
+        .kpi-card .label { font-size: 0.8rem; color: var(--gray); text-transform: uppercase; letter-spacing: 0.03em; }
+        .kpi-card .value { font-size: 1.8rem; font-weight: 700; margin: 4px 0 2px; }
+        .kpi-card .sub { font-size: 0.8rem; color: var(--gray); }
+
+        .section-card {
+            background: white;
+            border-radius: var(--radius);
+            padding: 20px 24px;
+            box-shadow: var(--shadow);
+            margin-bottom: 28px;
+        }
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .section-header h2 { font-size: 1.3rem; font-weight: 600; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+        th { text-align: left; padding: 10px 8px; background: var(--light-gray); font-weight: 600; }
+        td { padding: 10px 8px; border-bottom: 1px solid var(--border); }
+        .status-badge {
+            display: inline-block;
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .status-available { background: #d5f5e3; color: #1a7a42; }
+        .status-allocated { background: #d6eaf8; color: #1a5276; }
+        .status-reserved { background: #fdebd0; color: #935e38; }
+        .status-maintenance { background: #fadbd8; color: #922b21; }
+        .status-lost { background: #e6e6e6; color: #424949; }
+        .status-retired { background: #e6e6e6; color: #424949; }
+        .status-disposed { background: #e6e6e6; color: #424949; }
+        .status-pending { background: #fef9e7; color: #7d6608; }
+        .status-approved { background: #d5f5e3; color: #1a7a42; }
+        .status-rejected { background: #fadbd8; color: #922b21; }
+        .status-overdue { background: #fadbd8; color: #922b21; }
+
+        .modal-overlay {
+            position: fixed;
+            top:0; left:0; width:100%; height:100%;
+            background: rgba(0,0,0,0.35);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+        }
+        .modal-overlay.open { display: flex; }
+        .modal {
+            background: white;
+            max-width: 600px;
+            width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            padding: 28px 32px;
+            border-radius: var(--radius);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+        }
+        .modal h3 { font-size: 1.3rem; margin-bottom: 16px; }
+        .modal .close-btn {
+            float: right;
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            color: var(--gray);
+            cursor: pointer;
+        }
+        .form-group { margin-bottom: 16px; position: relative; }
+        .form-group label { display: block; font-weight: 500; margin-bottom: 4px; font-size: 0.9rem; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%;
+            padding: 10px 40px 10px 12px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.95rem;
+        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .tab-bar {
+            display: flex;
+            gap: 4px;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 20px;
+        }
+        .tab-btn {
+            padding: 10px 20px;
+            background: none;
+            border: none;
+            border-bottom: 3px solid transparent;
+            font-weight: 500;
+            color: var(--gray);
+            cursor: pointer;
+        }
+        .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+
+        .toast-container {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 9999;
+        }
+        .toast {
+            background: #1a2639;
+            color: white;
+            padding: 12px 20px;
+            border-radius: 8px;
+            box-shadow: var(--shadow);
+            font-weight: 500;
+            min-width: 200px;
+            animation: slideIn 0.3s ease;
+        }
+        .toast.success { background: var(--success); }
+        .toast.error { background: var(--danger); }
+        .toast.warning { background: var(--warning); }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .hidden { display: none; }
+        .flex { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .mt-2 { margin-top: 12px; }
+        .w-full { width: 100%; }
+        .gap-2 { gap: 8px; }
+        .text-muted { color: var(--gray); font-size: 0.85rem; }
+        .access-denied { color: var(--danger); font-size: 0.8rem; margin-top: 4px; }
+
+        .login-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #f4f7fc 0%, #dce1e8 100%);
+        }
+        .login-box {
+            background: white;
+            padding: 40px 48px;
+            border-radius: var(--radius);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+            width: 100%;
+            max-width: 420px;
+        }
+        .login-box h2 { text-align: center; margin-bottom: 8px; color: var(--primary); }
+        .login-box .subtitle { text-align: center; color: var(--gray); margin-bottom: 24px; }
+        .login-box .form-group { margin-bottom: 16px; position: relative; }
+        .login-box .form-group label { display: block; font-weight: 500; margin-bottom: 4px; font-size: 0.9rem; }
+        .login-box .form-group input { width: 100%; padding: 10px 40px 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
+        .login-box .btn { width: 100%; justify-content: center; }
+        .login-box .switch-link { text-align: center; margin-top: 16px; font-size: 0.9rem; }
+        .login-box .switch-link a { color: var(--primary); font-weight: 600; cursor: pointer; }
+        .password-toggle {
+            position: absolute;
+            right: 12px;
+            top: 38px;
+            background: none;
+            border: none;
+            color: var(--gray);
+            font-size: 1.1rem;
+            cursor: pointer;
+            padding: 4px;
+        }
+        .password-toggle:hover { color: var(--primary); }
+
+        @media (max-width: 800px) {
+            .sidebar { transform: translateX(-100%); width: 280px; }
+            .sidebar.open { transform: translateX(0); }
+            .main-content { margin-left: 0; padding: 16px; }
+            .topbar h1 { font-size: 1.4rem; }
+            .kpi-grid { grid-template-columns: 1fr 1fr; }
+            .form-row { grid-template-columns: 1fr; }
+            .mobile-hamburger { display: block; background: none; border: none; font-size: 1.6rem; cursor: pointer; }
+            .login-box { padding: 24px; margin: 16px; }
+        }
+        @media (min-width: 801px) {
+            .mobile-hamburger { display: none; }
+        }
+
+        .notification-panel {
+            position: fixed;
+            top: 0;
+            right: -400px;
+            width: 380px;
+            height: 100%;
+            background: white;
+            box-shadow: -4px 0 20px rgba(0,0,0,0.1);
+            z-index: 200;
+            transition: right 0.3s ease;
+            padding: 24px;
+            overflow-y: auto;
+        }
+        .notification-panel.open { right: 0; }
+        .notification-panel .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .notification-panel .header h3 { font-size: 1.2rem; }
+        .notification-panel .close-panel {
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            cursor: pointer;
+            color: var(--gray);
+        }
+        .notif-item {
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+        .notif-item .msg { font-weight: 500; }
+        .notif-item .time { font-size: 0.75rem; color: var(--gray); }
+        .notif-item.unread { background: #f0f7ff; padding-left: 8px; border-radius: 4px; }
+        .notif-item .icon-success { color: var(--success); }
+        .notif-item .icon-error { color: var(--danger); }
+        .notif-item .icon-warning { color: var(--warning); }
+        .notif-item .icon-info { color: var(--primary); }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.3);
+            z-index: 150;
+            display: none;
+        }
+        .overlay.open { display: block; }
+    </style>
+</head>
+<body>
+<!-- Login Screen -->
+<div id="loginScreen" class="login-container">
+    <div class="login-box">
+        <h2><i class="fas fa-cubes" style="color:var(--accent);"></i> AssetFlow</h2>
+        <p class="subtitle">Enterprise Asset Management</p>
+        <div id="loginForm">
+            <div class="form-group">
+                <label>Email</label>
+                <input type="email" id="loginEmail" placeholder="admin@assetflow.com" value="admin@assetflow.com"/>
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="••••••••" value="password123"/>
+                <button class="password-toggle" onclick="togglePassword('loginPassword', this)"><i class="fas fa-eye"></i></button>
+            </div>
+            <button class="btn btn-primary" onclick="handleLogin()"><i class="fas fa-sign-in-alt"></i> Login</button>
+            <div class="switch-link">Don't have an account? <a onclick="showSignup()">Sign up</a></div>
+            <div class="switch-link"><a onclick="showForgotPassword()">Forgot password?</a></div>
+        </div>
+        <div id="signupForm" class="hidden">
+            <div class="form-group"><label>Full Name</label><input type="text" id="signupName" placeholder="John Doe"/></div>
+            <div class="form-group"><label>Email</label><input type="email" id="signupEmail" placeholder="john@company.com"/></div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="signupPassword" placeholder="••••••••"/>
+                <button class="password-toggle" onclick="togglePassword('signupPassword', this)"><i class="fas fa-eye"></i></button>
+            </div>
+            <div class="form-group"><label>Department</label>
+                <select id="signupDept"><option value="Engineering">Engineering</option><option value="Marketing">Marketing</option><option value="Sales">Sales</option><option value="HR">HR</option></select>
+            </div>
+            <button class="btn btn-success" onclick="handleSignup()"><i class="fas fa-user-plus"></i> Create Account</button>
+            <div class="switch-link">Already have an account? <a onclick="showLogin()">Login</a></div>
+        </div>
+        <div id="forgotForm" class="hidden">
+            <div class="form-group"><label>Enter your email</label><input type="email" id="forgotEmail" placeholder="your@email.com"/></div>
+            <button class="btn btn-warning" onclick="handleForgotPassword()"><i class="fas fa-envelope"></i> Send Reset Link</button>
+            <div class="switch-link"><a onclick="showLogin()">Back to Login</a></div>
+        </div>
+    </div>
+</div>
+
+<!-- Main App -->
+<div id="appContainer" class="app-container" style="display:none;">
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand"><i class="fas fa-cubes"></i> AssetFlow</div>
+        <nav id="mainNav">
+            <div class="nav-item active" data-screen="dashboard" data-role="all"><i class="fas fa-tachometer-alt"></i> Dashboard</div>
+            <div class="nav-item" data-screen="orgsetup" data-role="admin"><i class="fas fa-building"></i> Organization Setup</div>
+            <div class="nav-item" data-screen="assets" data-role="admin,assetmanager"><i class="fas fa-boxes"></i> Asset Directory</div>
+            <div class="nav-item" data-screen="allocation" data-role="admin,assetmanager,depthead"><i class="fas fa-exchange-alt"></i> Allocations</div>
+            <div class="nav-item" data-screen="bookings" data-role="all"><i class="fas fa-calendar-check"></i> Bookings</div>
+            <div class="nav-item" data-screen="maintenance" data-role="all"><i class="fas fa-tools"></i> Maintenance</div>
+            <div class="nav-item" data-screen="audit" data-role="admin"><i class="fas fa-clipboard-list"></i> Audit</div>
+            <div class="nav-item" data-screen="reports" data-role="admin,assetmanager,depthead"><i class="fas fa-chart-bar"></i> Reports</div>
+            <div class="nav-item" data-screen="logs" data-role="all"><i class="fas fa-history"></i> Logs & Notifications</div>
+        </nav>
+        <div class="sidebar-footer">
+            <div class="flex"><i class="fas fa-user-circle"></i> <span id="currentUser">John Admin</span></div>
+            <div style="font-size:0.75rem; color:var(--gray);" id="currentUserEmail">admin@assetflow.com</div>
+            <div style="font-size:0.75rem; color:var(--gray);" id="currentUserRole">Admin</div>
+            <button class="btn btn-outline btn-sm mt-2" onclick="handleLogout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </aside>
+    <main class="main-content">
+        <div class="topbar">
+            <div class="flex">
+                <button class="mobile-hamburger" id="hamburgerBtn"><i class="fas fa-bars"></i></button>
+                <h1 id="pageTitle">Dashboard</h1>
+            </div>
+            <div class="topbar-actions">
+                <button class="btn btn-outline btn-sm" onclick="toggleNotificationPanel()"><i class="fas fa-bell"></i> <span class="badge" style="background:var(--danger);color:white;padding:0 6px;border-radius:12px;" id="notifCount">0</span></button>
+                <div class="avatar" id="userAvatar" style="position:relative;">
+                    JA
+                    <div class="avatar-popup" id="avatarPopup">
+                        <div class="name" id="popupName">John Admin</div>
+                        <div class="role" id="popupRole">Admin</div>
+                        <div class="email" id="popupEmail">admin@assetflow.com</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dashboard - All roles can see -->
+        <div id="screen-dashboard">
+            <div class="kpi-grid" id="kpiGrid">
+                <div class="kpi-card"><div class="label">Available Assets</div><div class="value" id="kpiAvailable">0</div></div>
+                <div class="kpi-card"><div class="label">Allocated</div><div class="value" id="kpiAllocated">0</div></div>
+                <div class="kpi-card"><div class="label">Maintenance Today</div><div class="value" id="kpiMaintenance">0</div></div>
+                <div class="kpi-card"><div class="label">Active Bookings</div><div class="value" id="kpiBookings">0</div></div>
+                <div class="kpi-card"><div class="label">Pending Transfers</div><div class="value" id="kpiTransfers">0</div></div>
+                <div class="kpi-card"><div class="label">Upcoming Returns</div><div class="value" id="kpiReturns">0</div></div>
+            </div>
+            <div class="section-card">
+                <div class="flex gap-2" style="flex-wrap:wrap;">
+                    <button class="btn btn-primary" onclick="openModal('assetModal')" id="btnRegisterAsset"><i class="fas fa-plus"></i> Register Asset</button>
+                    <button class="btn btn-success" onclick="openModal('bookingModal')" id="btnBookResource"><i class="fas fa-calendar-plus"></i> Book Resource</button>
+                    <button class="btn btn-warning" onclick="openModal('maintenanceModal')" id="btnRaiseMaintenance"><i class="fas fa-tools"></i> Raise Maintenance</button>
+                </div>
+            </div>
+            <div class="section-card">
+                <div class="section-header"><h2>Overdue Returns</h2><span class="badge" style="background:var(--danger);color:white;padding:4px 12px;" id="overdueCount">0</span></div>
+                <div id="overdueList"><p class="text-muted">No overdue returns</p></div>
+            </div>
+        </div>
+
+        <!-- Organization Setup - Admin only -->
+        <div id="screen-orgsetup" class="hidden">
+            <div class="section-card">
+                <div class="tab-bar">
+                    <button class="tab-btn active" data-tab="tabDept">Departments</button>
+                    <button class="tab-btn" data-tab="tabCategory">Categories</button>
+                    <button class="tab-btn" data-tab="tabEmployees">Employees</button>
+                </div>
+                <div id="tabDept" class="tab-content active">
+                    <div class="flex" style="justify-content:space-between;"><h3>Departments</h3><button class="btn btn-primary btn-sm" onclick="openModal('deptModal')"><i class="fas fa-plus"></i> Add</button></div>
+                    <div id="deptList"><p class="text-muted">No departments yet</p></div>
+                </div>
+                <div id="tabCategory" class="tab-content">
+                    <div class="flex" style="justify-content:space-between;"><h3>Asset Categories</h3><button class="btn btn-primary btn-sm" onclick="openModal('categoryModal')"><i class="fas fa-plus"></i> Add</button></div>
+                    <div id="categoryList"><p class="text-muted">No categories yet</p></div>
+                </div>
+                <div id="tabEmployees" class="tab-content">
+                    <div class="flex" style="justify-content:space-between;"><h3>Employee Directory</h3><button class="btn btn-primary btn-sm" onclick="openModal('employeeModal')"><i class="fas fa-plus"></i> Add Employee</button></div>
+                    <div id="employeeList"><p class="text-muted">No employees yet</p></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Asset Directory - Admin, Asset Manager -->
+        <div id="screen-assets" class="hidden">
+            <div class="section-card">
+                <div class="section-header"><h2>Asset Directory</h2><button class="btn btn-primary btn-sm" onclick="openModal('assetModal')"><i class="fas fa-plus"></i> Register Asset</button></div>
+                <div class="flex" style="gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+                    <input placeholder="Search by tag, serial, name..." style="flex:1;min-width:180px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;" id="assetSearch" oninput="renderAssets()"/>
+                    <select id="assetCategoryFilter" onchange="renderAssets()" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;"><option value="">All Categories</option></select>
+                    <select id="assetStatusFilter" onchange="renderAssets()" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;"><option value="">All Status</option>
+                        <option>Available</option><option>Allocated</option><option>Reserved</option><option>Under Maintenance</option><option>Lost</option><option>Retired</option><option>Disposed</option>
+                    </select>
+                </div>
+                <div id="assetList"></div>
+            </div>
+        </div>
+
+        <!-- Allocation - Admin, Asset Manager, Department Head -->
+        <div id="screen-allocation" class="hidden">
+            <div class="section-card">
+                <div class="section-header"><h2>Allocations & Transfers</h2><button class="btn btn-primary btn-sm" onclick="openModal('allocationModal')"><i class="fas fa-arrow-right"></i> Allocate</button></div>
+                <div id="allocationList"><p class="text-muted">No allocations yet</p></div>
+            </div>
+        </div>
+
+        <!-- Bookings - All roles -->
+        <div id="screen-bookings" class="hidden">
+            <div class="section-card">
+                <div class="section-header"><h2>Resource Bookings</h2><button class="btn btn-success btn-sm" onclick="openModal('bookingModal')"><i class="fas fa-calendar-plus"></i> Book</button></div>
+                <div id="bookingList"><p class="text-muted">No bookings yet</p></div>
+            </div>
+        </div>
+
+        <!-- Maintenance - All roles -->
+        <div id="screen-maintenance" class="hidden">
+            <div class="section-card">
+                <div class="section-header"><h2>Maintenance Requests</h2><button class="btn btn-warning btn-sm" onclick="openModal('maintenanceModal')"><i class="fas fa-plus"></i> Raise Request</button></div>
+                <div id="maintenanceList"><p class="text-muted">No maintenance requests yet</p></div>
+            </div>
+        </div>
+
+        <!-- Audit - Admin only -->
+        <div id="screen-audit" class="hidden">
+            <div class="section-card">
+                <div class="section-header"><h2>Audit Cycles</h2><button class="btn btn-primary btn-sm" onclick="openModal('auditModal')"><i class="fas fa-plus"></i> Create Cycle</button></div>
+                <div id="auditList"><p class="text-muted">No audit cycles yet</p></div>
+            </div>
+        </div>
+
+        <!-- Reports - Admin, Asset Manager, Department Head -->
+        <div id="screen-reports" class="hidden">
+            <div class="section-card">
+                <h3>Reports & Analytics</h3>
+                <div id="reportContent">
+                    <div class="kpi-grid" style="grid-template-columns:1fr 1fr;">
+                        <div class="kpi-card"><div class="label">Most Used Asset</div><div class="value" id="mostUsed">—</div></div>
+                        <div class="kpi-card"><div class="label">Maintenance Frequency</div><div class="value" id="maintenanceFreq">0</div></div>
+                    </div>
+                    <div style="margin-top:16px;">
+                        <h4>Department-wise Allocation</h4>
+                        <div id="deptAllocationReport"><p class="text-muted">No data</p></div>
+                    </div>
+                    <div class="flex gap-2" style="margin-top:16px;">
+                        <button class="btn btn-primary" onclick="exportPDF()"><i class="fas fa-file-pdf"></i> Export PDF</button>
+                        <button class="btn btn-success" onclick="exportExcel()"><i class="fas fa-file-excel"></i> Export Excel</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logs - All roles -->
+        <div id="screen-logs" class="hidden">
+            <div class="section-card">
+                <h3>Activity Logs</h3>
+                <div id="logList"></div>
+            </div>
+        </div>
+    </main>
+</div>
+
+<!-- Notification Panel -->
+<div class="overlay" id="notifOverlay" onclick="toggleNotificationPanel()"></div>
+<div class="notification-panel" id="notifPanel">
+    <div class="header">
+        <h3><i class="fas fa-bell"></i> Notifications</h3>
+        <button class="close-panel" onclick="toggleNotificationPanel()">&times;</button>
+    </div>
+    <div id="notifList"></div>
+</div>
+
+<!-- ===== MODALS ===== -->
+<div class="modal-overlay" id="assetModal"><div class="modal"><button class="close-btn" onclick="closeModal('assetModal')">&times;</button><h3>Register Asset</h3>
+    <div class="form-group"><label>Name *</label><input id="assetName" placeholder="e.g. Dell XPS 15"/></div>
+    <div class="form-group"><label>Category *</label><select id="assetCategory"><option value="">Select category</option></select></div>
+    <div class="form-group"><label>Serial Number</label><input id="assetSerial" placeholder="SN-12345"/></div>
+    <div class="form-group"><label>Acquisition Date</label><input id="assetAcqDate" type="date"/></div>
+    <div class="form-group"><label>Acquisition Cost</label><input id="assetCost" type="number" placeholder="1200"/></div>
+    <div class="form-group"><label>Location</label><input id="assetLocation" placeholder="Floor 2, Room 201"/></div>
+    <div class="form-group"><label>Condition</label><select id="assetCondition"><option>New</option><option>Good</option><option>Fair</option><option>Poor</option></select></div>
+    <div class="form-group"><label>Shared/Bookable</label><select id="assetBookable"><option value="no">No</option><option value="yes">Yes</option></select></div>
+    <button class="btn btn-primary w-full" onclick="registerAsset()"><i class="fas fa-save"></i> Register</button>
+</div></div>
+
+<div class="modal-overlay" id="deptModal"><div class="modal"><button class="close-btn" onclick="closeModal('deptModal')">&times;</button><h3>Add Department</h3>
+    <div class="form-group"><label>Name *</label><input id="deptName" placeholder="Department name"/></div>
+    <div class="form-group"><label>Head</label><select id="deptHead"><option value="">None</option></select></div>
+    <div class="form-group"><label>Parent Department</label><select id="deptParent"><option value="">None</option></select></div>
+    <div class="form-group"><label>Status</label><select id="deptStatus"><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div>
+    <button class="btn btn-primary w-full" onclick="addDepartment()"><i class="fas fa-save"></i> Save</button>
+</div></div>
+
+<div class="modal-overlay" id="categoryModal"><div class="modal"><button class="close-btn" onclick="closeModal('categoryModal')">&times;</button><h3>Add Category</h3>
+    <div class="form-group"><label>Name *</label><input id="categoryName" placeholder="Category name"/></div>
+    <div class="form-group"><label>Custom Fields (comma separated)</label><input id="categoryFields" placeholder="Warranty Period, Color, Size"/></div>
+    <button class="btn btn-primary w-full" onclick="addCategory()"><i class="fas fa-save"></i> Save</button>
+</div></div>
+
+<div class="modal-overlay" id="employeeModal"><div class="modal"><button class="close-btn" onclick="closeModal('employeeModal')">&times;</button><h3>Add Employee</h3>
+    <div class="form-group"><label>Name *</label><input id="empName" placeholder="Full name"/></div>
+    <div class="form-group"><label>Email *</label><input id="empEmail" placeholder="email@company.com"/></div>
+    <div class="form-group"><label>Department</label><select id="empDept"><option value="">Select department</option></select></div>
+    <div class="form-group"><label>Role</label><select id="empRole"><option value="Employee">Employee</option><option value="Department Head">Department Head</option><option value="Asset Manager">Asset Manager</option></select></div>
+    <div class="form-group"><label>Status</label><select id="empStatus"><option value="Active">Active</option><option value="Inactive">Inactive</option></select></div>
+    <button class="btn btn-primary w-full" onclick="addEmployee()"><i class="fas fa-save"></i> Save</button>
+</div></div>
+
+<div class="modal-overlay" id="allocationModal"><div class="modal"><button class="close-btn" onclick="closeModal('allocationModal')">&times;</button><h3>Allocate Asset</h3>
+    <div class="form-group"><label>Asset *</label><select id="allocAsset"><option value="">Select asset</option></select></div>
+    <div class="form-group"><label>Allocate To *</label><select id="allocEmployee"><option value="">Select employee</option></select></div>
+    <div class="form-group"><label>Expected Return Date</label><input id="allocReturnDate" type="date"/></div>
+    <button class="btn btn-primary w-full" onclick="allocateAsset()"><i class="fas fa-arrow-right"></i> Allocate</button>
+</div></div>
+
+<div class="modal-overlay" id="bookingModal"><div class="modal"><button class="close-btn" onclick="closeModal('bookingModal')">&times;</button><h3>Book Resource</h3>
+    <div class="form-group"><label>Resource *</label><select id="bookingResource"><option value="">Select resource</option></select></div>
+    <div class="form-group"><label>Booked By *</label><select id="bookingEmployee"><option value="">Select employee</option></select></div>
+    <div class="form-row">
+        <div class="form-group"><label>Start *</label><input id="bookingStart" type="datetime-local"/></div>
+        <div class="form-group"><label>End *</label><input id="bookingEnd" type="datetime-local"/></div>
+    </div>
+    <button class="btn btn-success w-full" onclick="createBooking()"><i class="fas fa-calendar-check"></i> Book</button>
+</div></div>
+
+<div class="modal-overlay" id="maintenanceModal"><div class="modal"><button class="close-btn" onclick="closeModal('maintenanceModal')">&times;</button><h3>Raise Maintenance Request</h3>
+    <div class="form-group"><label>Asset *</label><select id="maintAsset"><option value="">Select asset</option></select></div>
+    <div class="form-group"><label>Issue Description *</label><textarea id="maintIssue" rows="2" placeholder="Describe the problem..."></textarea></div>
+    <div class="form-group"><label>Priority</label><select id="maintPriority"><option>Low</option><option>Medium</option><option>High</option><option>Critical</option></select></div>
+    <button class="btn btn-warning w-full" onclick="raiseMaintenance()"><i class="fas fa-tools"></i> Submit Request</button>
+</div></div>
+
+<div class="modal-overlay" id="auditModal"><div class="modal"><button class="close-btn" onclick="closeModal('auditModal')">&times;</button><h3>Create Audit Cycle</h3>
+    <div class="form-group"><label>Scope (Department/Location) *</label><input id="auditScope" placeholder="e.g. Floor 2, Engineering Dept"/></div>
+    <div class="form-group"><label>Date Range *</label><input id="auditDate" type="date"/></div>
+    <div class="form-group"><label>Assign Auditors</label><select id="auditAuditors" multiple style="height:80px;"></select></div>
+    <button class="btn btn-primary w-full" onclick="createAudit()"><i class="fas fa-clipboard-list"></i> Create Cycle</button>
+</div></div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ===== PASSWORD TOGGLE =====
+function togglePassword(inputId, button) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    if (input.type === 'password') {
+        input.type = 'text';
+        button.innerHTML = '<i class="fas fa-eye-slash"></i>';
+    } else {
+        input.type = 'password';
+        button.innerHTML = '<i class="fas fa-eye"></i>';
+    }
+}
+
+// ===== ROLE PERMISSIONS =====
+const ROLE_PERMISSIONS = {
+    'Admin': {
+        screens: ['dashboard', 'orgsetup', 'assets', 'allocation', 'bookings', 'maintenance', 'audit', 'reports', 'logs'],
+        actions: ['register_asset', 'allocate_asset', 'book_resource', 'raise_maintenance', 'approve_maintenance', 'create_audit', 'export_reports']
+    },
+    'Asset Manager': {
+        screens: ['dashboard', 'assets', 'allocation', 'bookings', 'maintenance', 'reports', 'logs'],
+        actions: ['register_asset', 'allocate_asset', 'book_resource', 'raise_maintenance', 'approve_maintenance', 'export_reports']
+    },
+    'Department Head': {
+        screens: ['dashboard', 'allocation', 'bookings', 'maintenance', 'reports', 'logs'],
+        actions: ['book_resource', 'raise_maintenance', 'export_reports', 'view_dept_allocations']
+    },
+    'Employee': {
+        screens: ['dashboard', 'bookings', 'maintenance', 'logs'],
+        actions: ['book_resource', 'raise_maintenance']
+    }
+};
+
+function hasPermission(role, action) {
+    const perms = ROLE_PERMISSIONS[role];
+    if (!perms) return false;
+    return perms.actions.includes(action);
+}
+
+function canAccessScreen(role, screen) {
+    const perms = ROLE_PERMISSIONS[role];
+    if (!perms) return false;
+    return perms.screens.includes(screen);
+}
+
+// ===== DATA STORE =====
+let state = {
+    users: [],
+    departments: [],
+    categories: [],
+    assets: [],
+    allocations: [],
+    bookings: [],
+    maintenance: [],
+    audits: [],
+    logs: [],
+    notifications: [],
+    currentUser: null,
+    nextAssetTag: 1,
+    nextId: 1
+};
+
+// ===== INITIALIZATION =====
+function initData() {
+    state.users = [
+        { id: 1, name: 'John Admin', email: 'admin@assetflow.com', password: 'password123', department: 'Engineering', role: 'Admin', status: 'Active' },
+        { id: 2, name: 'Priya Sharma', email: 'priya@assetflow.com', password: 'password123', department: 'Engineering', role: 'Employee', status: 'Active' },
+        { id: 3, name: 'Rahul Verma', email: 'rahul@assetflow.com', password: 'password123', department: 'Engineering', role: 'Department Head', status: 'Active' },
+        { id: 4, name: 'Neha Patel', email: 'neha@assetflow.com', password: 'password123', department: 'Marketing', role: 'Department Head', status: 'Active' },
+        { id: 5, name: 'Vikram Singh', email: 'vikram@assetflow.com', password: 'password123', department: 'Engineering', role: 'Asset Manager', status: 'Active' }
+    ];
+    state.departments = [
+        { id: 1, name: 'Engineering', head: 'Rahul Verma', parent: null, status: 'Active' },
+        { id: 2, name: 'Marketing', head: 'Neha Patel', parent: null, status: 'Active' }
+    ];
+    state.categories = [
+        { id: 1, name: 'Electronics', customFields: 'Warranty Period' },
+        { id: 2, name: 'Furniture', customFields: '' },
+        { id: 3, name: 'Vehicles', customFields: 'License Plate' }
+    ];
+    state.assets = [
+        { id: 1, tag: 'AF-0001', name: 'Dell XPS 15', category: 'Electronics', serial: 'SN-001', acqDate: '2026-01-15', cost: 1500, location: 'Floor 2', condition: 'Good', bookable: 'no', status: 'Available' },
+        { id: 2, tag: 'AF-0002', name: 'MacBook Pro', category: 'Electronics', serial: 'SN-002', acqDate: '2026-02-01', cost: 2000, location: 'Floor 1', condition: 'Good', bookable: 'no', status: 'Allocated' },
+        { id: 3, tag: 'AF-0003', name: 'Conference Room B2', category: 'Furniture', serial: 'RM-001', acqDate: '2025-06-01', cost: 5000, location: 'Floor 2', condition: 'Good', bookable: 'yes', status: 'Available' }
+    ];
+    state.allocations = [
+        { id: 1, assetId: 2, employeeId: 2, department: 'Engineering', expectedReturn: '2026-07-20', status: 'Active', allocatedAt: '2026-06-20' }
+    ];
+    state.bookings = [
+        { id: 1, resourceId: 3, employeeId: 2, start: '2026-07-12T09:00', end: '2026-07-12T10:00', status: 'Upcoming' }
+    ];
+    state.maintenance = [
+        { id: 1, assetId: 1, issue: 'Battery not charging', priority: 'High', status: 'Pending', raisedAt: '2026-07-10' }
+    ];
+    state.audits = [];
+    state.logs = [
+        { id: 1, user: 'System', action: 'Application initialized', timestamp: new Date().toISOString() }
+    ];
+    state.notifications = [
+        { id: 1, message: 'Welcome to AssetFlow!', type: 'info', read: false, timestamp: new Date().toISOString() }
+    ];
+    state.nextId = 100;
+    state.nextAssetTag = 4;
+    state.currentUser = null;
+    saveState();
+}
+
+function saveState() {
+    try {
+        localStorage.setItem('assetflow_data', JSON.stringify(state));
+    } catch(e) {
+        console.log('Save error:', e);
+    }
+}
+
+function loadState() {
+    try {
+        const saved = localStorage.getItem('assetflow_data');
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            if (parsed && parsed.users && Array.isArray(parsed.users) && parsed.users.length > 0) {
+                state = parsed;
+                if (!state.notifications) state.notifications = [];
+                if (!state.logs) state.logs = [];
+                if (!state.audits) state.audits = [];
+                if (!state.currentUser) state.currentUser = null;
+                return true;
+            }
+        }
+    } catch(e) {
+        console.log('Load error, reinitializing:', e);
+    }
+    initData();
+    return false;
+}
+
+// ===== AUTH =====
+function handleLogin() {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value.trim();
+    
+    loadState();
+    
+    const user = state.users.find(u => u.email.toLowerCase() === email.toLowerCase() && u.password === password);
+    if (!user) {
+        showToast('❌ Invalid email or password.\nUse: admin@assetflow.com / password123', 'error');
+        return;
+    }
+    state.currentUser = user;
+    saveState();
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('appContainer').style.display = 'flex';
+    updateUserUI();
+    updateNavigation();
+    updateActionButtons();
+    addLog(user.name, 'Logged in');
+    renderAll();
+    showToast('✅ Welcome back, ' + user.name + '! (' + user.role + ')', 'success');
+}
+
+function handleSignup() {
+    const name = document.getElementById('signupName').value.trim();
+    const email = document.getElementById('signupEmail').value.trim();
+    const password = document.getElementById('signupPassword').value.trim();
+    const dept = document.getElementById('signupDept').value;
+    if (!name || !email || !password) {
+        showToast('Please fill all fields', 'error');
+        return;
+    }
+    loadState();
+    if (state.users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
+        showToast('Email already exists', 'error');
+        return;
+    }
+    const user = {
+        id: state.nextId++,
+        name, email, password, department: dept,
+        role: 'Employee', status: 'Active'
+    };
+    state.users.push(user);
+    saveState();
+    showToast('✅ Account created! Please login.', 'success');
+    showLogin();
+}
+
+function handleForgotPassword() {
+    const email = document.getElementById('forgotEmail').value.trim();
+    if (!email) {
+        showToast('Please enter your email', 'error');
+        return;
+    }
+    loadState();
+    const user = state.users.find(u => u.email.toLowerCase() === email.toLowerCase());
+    if (!user) {
+        showToast('No account found with this email', 'error');
+        return;
+    }
+    showToast('✅ Password reset link sent to ' + email, 'success');
+    addLog('System', 'Password reset requested for ' + email);
+    setTimeout(() => showLogin(), 1500);
+}
+
+function showSignup() {
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('signupForm').classList.remove('hidden');
+    document.getElementById('forgotForm').classList.add('hidden');
+}
+
+function showLogin() {
+    document.getElementById('loginForm').classList.remove('hidden');
+    document.getElementById('signupForm').classList.add('hidden');
+    document.getElementById('forgotForm').classList.add('hidden');
+}
+
+function showForgotPassword() {
+    document.getElementById('loginForm').classList.add('hidden');
+    document.getElementById('signupForm').classList.add('hidden');
+    document.getElementById('forgotForm').classList.remove('hidden');
+}
+
+function handleLogout() {
+    if (state.currentUser) {
+        addLog(state.currentUser.name, 'Logged out');
+    }
+    state.currentUser = null;
+    saveState();
+    document.getElementById('appContainer').style.display = 'none';
+    document.getElementById('loginScreen').style.display = 'flex';
+    showToast('Logged out successfully', 'warning');
+    document.getElementById('loginForm').classList.remove('hidden');
+    document.getElementById('signupForm').classList.add('hidden');
+    document.getElementById('forgotForm').classList.add('hidden');
+}
+
+function updateUserUI() {
+    if (!state.currentUser) return;
+    document.getElementById('currentUser').textContent = state.currentUser.name;
+    document.getElementById('currentUserEmail').textContent = state.currentUser.email;
+    document.getElementById('currentUserRole').textContent = state.currentUser.role;
+    const initials = state.currentUser.name.split(' ').map(n => n[0]).join('');
+    document.getElementById('userAvatar').innerHTML = initials + '<div class="avatar-popup" id="avatarPopup"><div class="name" id="popupName">' + state.currentUser.name + '</div><div class="role" id="popupRole">' + state.currentUser.role + '</div><div class="email" id="popupEmail">' + state.currentUser.email + '</div></div>';
+}
+
+// ===== NAVIGATION WITH ROLE-BASED ACCESS =====
+function updateNavigation() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    const navItems = document.querySelectorAll('.nav-item');
+    navItems.forEach(item => {
+        const roles = item.dataset.role ? item.dataset.role.split(',') : ['all'];
+        const canAccess = roles.includes('all') || roles.includes(role.toLowerCase()) || roles.includes(role);
+        if (!canAccess) {
+            item.classList.add('disabled');
+            item.style.display = 'none';
+        } else {
+            item.classList.remove('disabled');
+            item.style.display = 'flex';
+        }
+    });
+}
+
+function updateActionButtons() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    
+    // Register Asset - Admin & Asset Manager only
+    const btnRegister = document.getElementById('btnRegisterAsset');
+    if (btnRegister) {
+        btnRegister.style.display = (role === 'Admin' || role === 'Asset Manager') ? 'inline-flex' : 'none';
+    }
+    
+    // Book Resource - All roles
+    const btnBook = document.getElementById('btnBookResource');
+    if (btnBook) {
+        btnBook.style.display = 'inline-flex';
+    }
+    
+    // Raise Maintenance - All roles
+    const btnMaint = document.getElementById('btnRaiseMaintenance');
+    if (btnMaint) {
+        btnMaint.style.display = 'inline-flex';
+    }
+}
+
+// ===== NOTIFICATION PANEL =====
+function toggleNotificationPanel() {
+    const panel = document.getElementById('notifPanel');
+    const overlay = document.getElementById('notifOverlay');
+    panel.classList.toggle('open');
+    overlay.classList.toggle('open');
+    if (panel.classList.contains('open')) {
+        renderNotifications();
+        state.notifications.forEach(n => n.read = true);
+        saveState();
+        updateNotifBadge();
+    }
+}
+
+function renderNotifications() {
+    const container = document.getElementById('notifList');
+    if (!state.notifications.length) {
+        container.innerHTML = '<p class="text-muted">No notifications</p>';
+        return;
+    }
+    let html = '';
+    state.notifications.slice(0, 30).forEach(n => {
+        const iconMap = {
+            success: 'fa-check-circle icon-success',
+            error: 'fa-times-circle icon-error',
+            warning: 'fa-exclamation-triangle icon-warning',
+            info: 'fa-info-circle icon-info'
+        };
+        const icon = iconMap[n.type] || 'fa-bell icon-info';
+        html += `<div class="notif-item ${n.read ? '' : 'unread'}">
+            <div class="msg"><i class="fas ${icon}"></i> ${n.message}</div>
+            <div class="time">${new Date(n.timestamp).toLocaleString()}</div>
+        </div>`;
+    });
+    container.innerHTML = html;
+}
+
+// ===== NAVIGATION =====
+document.querySelectorAll('.nav-item').forEach(item => {
+    item.addEventListener('click', function() {
+        if (this.classList.contains('disabled')) return;
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        this.classList.add('active');
+        const screen = this.dataset.screen;
+        document.querySelectorAll('.main-content > div[id^="screen-"]').forEach(s => s.classList.add('hidden'));
+        const target = document.getElementById('screen-' + screen);
+        if (target) target.classList.remove('hidden');
+        document.getElementById('pageTitle').textContent = this.textContent.trim();
+        document.getElementById('sidebar').classList.remove('open');
+        if (screen === 'reports') generateReport();
+        renderAll();
+    });
+});
+
+// ===== TABS =====
+document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const parent = this.closest('.tab-bar');
+        parent.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        const container = parent.parentElement;
+        container.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+        document.getElementById(this.dataset.tab).classList.add('active');
+        renderAll();
+    });
+});
+
+// ===== MODALS =====
+function openModal(id) { 
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    // Check if user has permission for this action
+    const actionMap = {
+        'assetModal': 'register_asset',
+        'allocationModal': 'allocate_asset',
+        'bookingModal': 'book_resource',
+        'maintenanceModal': 'raise_maintenance',
+        'auditModal': 'create_audit'
+    };
+    const action = actionMap[id];
+    if (action && !hasPermission(role, action)) {
+        showToast('❌ You don\'t have permission for this action', 'error');
+        return;
+    }
+    document.getElementById(id).classList.add('open'); 
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+window.openModal = openModal;
+window.closeModal = closeModal;
+
+document.querySelectorAll('.modal-overlay').forEach(overlay => {
+    overlay.addEventListener('click', function(e) {
+        if (e.target === this) this.classList.remove('open');
+    });
+});
+
+// ===== TOAST =====
+function showToast(msg, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => { toast.remove(); }, 3000);
+}
+window.showToast = showToast;
+
+// ===== LOGGING =====
+function addLog(user, action) {
+    state.logs.unshift({ id: state.nextId++, user, action, timestamp: new Date().toISOString() });
+    saveState();
+}
+
+function addNotification(message, type = 'info') {
+    state.notifications.unshift({ id: state.nextId++, message, type, read: false, timestamp: new Date().toISOString() });
+    saveState();
+    updateNotifBadge();
+}
+
+function updateNotifBadge() {
+    const unread = state.notifications.filter(n => !n.read).length;
+    document.getElementById('notifCount').textContent = unread;
+}
+
+// ===== DEPARTMENT CRUD =====
+function addDepartment() {
+    const name = document.getElementById('deptName').value.trim();
+    const head = document.getElementById('deptHead').value;
+    const parent = document.getElementById('deptParent').value;
+    const status = document.getElementById('deptStatus').value;
+    if (!name) { showToast('Department name is required', 'error'); return; }
+    state.departments.push({ id: state.nextId++, name, head, parent: parent || null, status });
+    saveState();
+    closeModal('deptModal');
+    document.getElementById('deptName').value = '';
+    showToast('Department added successfully', 'success');
+    addLog(state.currentUser.name, 'Added department: ' + name);
+    renderAll();
+}
+
+function renderDepartments() {
+    const container = document.getElementById('deptList');
+    if (!state.departments.length) {
+        container.innerHTML = '<p class="text-muted">No departments yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Name</th><th>Head</th><th>Parent</th><th>Status</th></tr></thead><tbody>`;
+    state.departments.forEach(d => {
+        const headName = state.users.find(u => u.name === d.head)?.name || d.head || '—';
+        html += `<tr><td>${d.name}</td><td>${headName}</td><td>${d.parent || '—'}</td><td><span class="status-badge ${d.status === 'Active' ? 'status-available' : 'status-retired'}">${d.status}</span></td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function populateDeptSelects() {
+    const selects = ['deptHead', 'deptParent', 'empDept'];
+    selects.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="">None</option>';
+        state.departments.forEach(d => {
+            if (d.status === 'Active') {
+                sel.innerHTML += `<option value="${d.name}">${d.name}</option>`;
+            }
+        });
+        sel.value = currentVal;
+    });
+}
+
+// ===== CATEGORY CRUD =====
+function addCategory() {
+    const name = document.getElementById('categoryName').value.trim();
+    const fields = document.getElementById('categoryFields').value.trim();
+    if (!name) { showToast('Category name is required', 'error'); return; }
+    state.categories.push({ id: state.nextId++, name, customFields: fields });
+    saveState();
+    closeModal('categoryModal');
+    document.getElementById('categoryName').value = '';
+    document.getElementById('categoryFields').value = '';
+    showToast('Category added successfully', 'success');
+    addLog(state.currentUser.name, 'Added category: ' + name);
+    renderAll();
+}
+
+function renderCategories() {
+    const container = document.getElementById('categoryList');
+    if (!state.categories.length) {
+        container.innerHTML = '<p class="text-muted">No categories yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Name</th><th>Custom Fields</th></tr></thead><tbody>`;
+    state.categories.forEach(c => {
+        html += `<tr><td>${c.name}</td><td>${c.customFields || '—'}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function populateCategorySelects() {
+    const sel = document.getElementById('assetCategory');
+    if (!sel) return;
+    const currentVal = sel.value;
+    sel.innerHTML = '<option value="">Select category</option>';
+    state.categories.forEach(c => {
+        sel.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+    });
+    sel.value = currentVal;
+    
+    const filterSel = document.getElementById('assetCategoryFilter');
+    if (filterSel) {
+        const currentFilter = filterSel.value;
+        filterSel.innerHTML = '<option value="">All Categories</option>';
+        state.categories.forEach(c => {
+            filterSel.innerHTML += `<option value="${c.name}">${c.name}</option>`;
+        });
+        filterSel.value = currentFilter;
+    }
+}
+
+// ===== EMPLOYEE CRUD =====
+function addEmployee() {
+    const name = document.getElementById('empName').value.trim();
+    const email = document.getElementById('empEmail').value.trim();
+    const dept = document.getElementById('empDept').value;
+    const role = document.getElementById('empRole').value;
+    const status = document.getElementById('empStatus').value;
+    if (!name || !email) { showToast('Name and email are required', 'error'); return; }
+    if (state.users.find(u => u.email.toLowerCase() === email.toLowerCase())) {
+        showToast('Email already exists', 'error');
+        return;
+    }
+    state.users.push({ id: state.nextId++, name, email, password: 'password123', department: dept, role, status });
+    saveState();
+    closeModal('employeeModal');
+    document.getElementById('empName').value = '';
+    document.getElementById('empEmail').value = '';
+    showToast('Employee added successfully', 'success');
+    addLog(state.currentUser.name, 'Added employee: ' + name);
+    renderAll();
+}
+
+function renderEmployees() {
+    const container = document.getElementById('employeeList');
+    if (!state.users.length) {
+        container.innerHTML = '<p class="text-muted">No employees yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Name</th><th>Email</th><th>Department</th><th>Role</th><th>Status</th></tr></thead><tbody>`;
+    state.users.forEach(u => {
+        html += `<tr><td>${u.name}</td><td>${u.email}</td><td>${u.department || '—'}</td><td><span class="status-badge status-available">${u.role}</span></td><td><span class="status-badge ${u.status === 'Active' ? 'status-available' : 'status-retired'}">${u.status}</span></td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function populateEmployeeSelects() {
+    const selects = ['allocEmployee', 'bookingEmployee', 'auditAuditors'];
+    selects.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="">Select</option>';
+        state.users.filter(u => u.status === 'Active').forEach(u => {
+            sel.innerHTML += `<option value="${u.id}">${u.name} (${u.role})</option>`;
+        });
+        if (sel.multiple) {
+            sel.innerHTML = '<option value="">Select auditors</option>';
+            state.users.filter(u => u.status === 'Active').forEach(u => {
+                sel.innerHTML += `<option value="${u.id}">${u.name}</option>`;
+            });
+        }
+        sel.value = currentVal;
+    });
+}
+
+// ===== ASSET CRUD =====
+function registerAsset() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'register_asset')) {
+        showToast('❌ Only Admin and Asset Manager can register assets', 'error');
+        return;
+    }
+    const name = document.getElementById('assetName').value.trim();
+    const category = document.getElementById('assetCategory').value;
+    const serial = document.getElementById('assetSerial').value.trim();
+    const acqDate = document.getElementById('assetAcqDate').value;
+    const cost = parseFloat(document.getElementById('assetCost').value) || 0;
+    const location = document.getElementById('assetLocation').value.trim();
+    const condition = document.getElementById('assetCondition').value;
+    const bookable = document.getElementById('assetBookable').value;
+    
+    if (!name || !category) { showToast('Name and category are required', 'error'); return; }
+    const tag = 'AF-' + String(state.nextAssetTag).padStart(4, '0');
+    state.nextAssetTag++;
+    
+    state.assets.push({
+        id: state.nextId++,
+        tag, name, category, serial, acqDate, cost, location,
+        condition, bookable, status: 'Available'
+    });
+    saveState();
+    closeModal('assetModal');
+    document.getElementById('assetName').value = '';
+    showToast('Asset ' + tag + ' registered successfully', 'success');
+    addLog(state.currentUser.name, 'Registered asset ' + tag + ' - ' + name);
+    addNotification('Asset ' + tag + ' registered', 'info');
+    renderAll();
+}
+
+function renderAssets() {
+    const container = document.getElementById('assetList');
+    const search = document.getElementById('assetSearch').value.toLowerCase();
+    const catFilter = document.getElementById('assetCategoryFilter').value;
+    const statusFilter = document.getElementById('assetStatusFilter').value;
+    
+    let filtered = state.assets.filter(a => {
+        const matchSearch = a.tag.toLowerCase().includes(search) || a.name.toLowerCase().includes(search) || a.serial.toLowerCase().includes(search);
+        const matchCat = !catFilter || a.category === catFilter;
+        const matchStatus = !statusFilter || a.status === statusFilter;
+        return matchSearch && matchCat && matchStatus;
+    });
+    
+    if (!filtered.length) {
+        container.innerHTML = '<p class="text-muted">No assets found</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Tag</th><th>Name</th><th>Category</th><th>Location</th><th>Status</th><th>Actions</th></tr></thead><tbody>`;
+    filtered.forEach(a => {
+        const statusClass = 'status-' + a.status.toLowerCase().replace(' ', '-');
+        html += `<tr><td><strong>${a.tag}</strong></td><td>${a.name}</td><td>${a.category}</td><td>${a.location || '—'}</td>
+            <td><span class="status-badge ${statusClass}">${a.status}</span></td>
+            <td><button class="btn btn-sm btn-outline" onclick="viewAsset(${a.id})"><i class="fas fa-eye"></i></button></td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function viewAsset(id) {
+    const asset = state.assets.find(a => a.id === id);
+    if (!asset) return;
+    const alloc = state.allocations.find(al => al.assetId === id && al.status === 'Active');
+    const maint = state.maintenance.filter(m => m.assetId === id);
+    let msg = `📋 ${asset.tag} - ${asset.name}\n`;
+    msg += `Status: ${asset.status} | Category: ${asset.category}\n`;
+    msg += `Location: ${asset.location || '—'} | Condition: ${asset.condition}\n`;
+    if (alloc) {
+        const emp = state.users.find(u => u.id === alloc.employeeId);
+        msg += `Allocated to: ${emp ? emp.name : 'Unknown'} (until ${alloc.expectedReturn || 'N/A'})\n`;
+    }
+    if (maint.length) {
+        msg += `Maintenance: ${maint.length} request(s)`;
+    }
+    showToast(msg, 'info');
+}
+
+function populateAssetSelects() {
+    const selects = ['allocAsset', 'maintAsset', 'bookingResource'];
+    selects.forEach(id => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const currentVal = sel.value;
+        sel.innerHTML = '<option value="">Select</option>';
+        if (id === 'bookingResource') {
+            state.assets.filter(a => a.bookable === 'yes').forEach(a => {
+                sel.innerHTML += `<option value="${a.id}">${a.tag} - ${a.name}</option>`;
+            });
+        } else {
+            state.assets.forEach(a => {
+                sel.innerHTML += `<option value="${a.id}">${a.tag} - ${a.name} (${a.status})</option>`;
+            });
+        }
+        sel.value = currentVal;
+    });
+}
+
+// ===== ALLOCATION =====
+function allocateAsset() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'allocate_asset')) {
+        showToast('❌ Only Admin, Asset Manager and Department Head can allocate assets', 'error');
+        return;
+    }
+    const assetId = parseInt(document.getElementById('allocAsset').value);
+    const employeeId = parseInt(document.getElementById('allocEmployee').value);
+    const returnDate = document.getElementById('allocReturnDate').value;
+    
+    if (!assetId || !employeeId) { showToast('Please select asset and employee', 'error'); return; }
+    const asset = state.assets.find(a => a.id === assetId);
+    if (!asset) { showToast('Asset not found', 'error'); return; }
+    if (asset.status === 'Allocated') {
+        const existing = state.allocations.find(al => al.assetId === assetId && al.status === 'Active');
+        const holder = state.users.find(u => u.id === existing?.employeeId);
+        showToast(`❌ Asset already allocated to ${holder?.name || 'someone'}. Use transfer request instead.`, 'error');
+        return;
+    }
+    if (asset.status === 'Under Maintenance') {
+        showToast('Asset is under maintenance, cannot allocate', 'error');
+        return;
+    }
+    
+    state.allocations.push({
+        id: state.nextId++,
+        assetId, employeeId,
+        department: state.users.find(u => u.id === employeeId)?.department || '',
+        expectedReturn: returnDate || null,
+        status: 'Active',
+        allocatedAt: new Date().toISOString().split('T')[0]
+    });
+    asset.status = 'Allocated';
+    saveState();
+    closeModal('allocationModal');
+    document.getElementById('allocAsset').value = '';
+    document.getElementById('allocEmployee').value = '';
+    showToast('Asset allocated successfully', 'success');
+    addLog(state.currentUser.name, 'Allocated ' + asset.tag + ' to ' + (state.users.find(u => u.id === employeeId)?.name || ''));
+    addNotification('Asset ' + asset.tag + ' allocated', 'success');
+    renderAll();
+}
+
+function renderAllocations() {
+    const container = document.getElementById('allocationList');
+    if (!state.allocations.length) {
+        container.innerHTML = '<p class="text-muted">No allocations yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Asset</th><th>Allocated To</th><th>From</th><th>Expected Return</th><th>Status</th><th>Action</th></tr></thead><tbody>`;
+    state.allocations.forEach(al => {
+        const asset = state.assets.find(a => a.id === al.assetId);
+        const emp = state.users.find(u => u.id === al.employeeId);
+        const isOverdue = al.expectedReturn && new Date(al.expectedReturn) < new Date() && al.status === 'Active';
+        html += `<tr><td>${asset?.tag || 'N/A'}</td><td>${emp?.name || 'N/A'}</td>
+            <td>${al.allocatedAt}</td><td>${al.expectedReturn || 'N/A'}</td>
+            <td><span class="status-badge ${isOverdue ? 'status-overdue' : 'status-allocated'}">${isOverdue ? 'Overdue' : al.status}</span></td>
+            <td><button class="btn btn-sm btn-success" onclick="returnAsset(${al.id})"><i class="fas fa-undo"></i> Return</button></td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function returnAsset(allocId) {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'allocate_asset')) {
+        showToast('❌ Only Admin, Asset Manager and Department Head can return assets', 'error');
+        return;
+    }
+    const alloc = state.allocations.find(a => a.id === allocId);
+    if (!alloc) return;
+    const asset = state.assets.find(a => a.id === alloc.assetId);
+    if (asset) {
+        asset.status = 'Available';
+        const note = prompt('Condition check-in notes:');
+        addLog(state.currentUser.name, 'Returned ' + asset.tag + ' - Notes: ' + (note || 'OK'));
+    }
+    alloc.status = 'Returned';
+    saveState();
+    showToast('Asset returned successfully', 'success');
+    renderAll();
+}
+
+// ===== BOOKING =====
+function createBooking() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'book_resource')) {
+        showToast('❌ You don\'t have permission to book resources', 'error');
+        return;
+    }
+    const resourceId = parseInt(document.getElementById('bookingResource').value);
+    const employeeId = parseInt(document.getElementById('bookingEmployee').value);
+    const start = document.getElementById('bookingStart').value;
+    const end = document.getElementById('bookingEnd').value;
+    
+    if (!resourceId || !employeeId || !start || !end) {
+        showToast('Please fill all fields', 'error');
+        return;
+    }
+    if (new Date(start) >= new Date(end)) {
+        showToast('End time must be after start time', 'error');
+        return;
+    }
+    const overlap = state.bookings.some(b => {
+        if (b.resourceId !== resourceId) return false;
+        if (b.status === 'Cancelled' || b.status === 'Completed') return false;
+        const bStart = new Date(b.start);
+        const bEnd = new Date(b.end);
+        const reqStart = new Date(start);
+        const reqEnd = new Date(end);
+        return (reqStart < bEnd && reqEnd > bStart);
+    });
+    if (overlap) {
+        showToast('❌ Time slot overlaps with existing booking', 'error');
+        return;
+    }
+    
+    state.bookings.push({
+        id: state.nextId++,
+        resourceId, employeeId, start, end,
+        status: 'Upcoming'
+    });
+    saveState();
+    closeModal('bookingModal');
+    document.getElementById('bookingResource').value = '';
+    document.getElementById('bookingEmployee').value = '';
+    document.getElementById('bookingStart').value = '';
+    document.getElementById('bookingEnd').value = '';
+    showToast('Booking confirmed', 'success');
+    addLog(state.currentUser.name, 'Booked resource for ' + (state.users.find(u => u.id === employeeId)?.name || ''));
+    addNotification('Booking confirmed', 'success');
+    renderAll();
+}
+
+function renderBookings() {
+    const container = document.getElementById('bookingList');
+    if (!state.bookings.length) {
+        container.innerHTML = '<p class="text-muted">No bookings yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Resource</th><th>Booked By</th><th>Start</th><th>End</th><th>Status</th><th>Action</th></tr></thead><tbody>`;
+    state.bookings.forEach(b => {
+        const asset = state.assets.find(a => a.id === b.resourceId);
+        const emp = state.users.find(u => u.id === b.employeeId);
+        const now = new Date();
+        const startDate = new Date(b.start);
+        const endDate = new Date(b.end);
+        let status = b.status;
+        if (status === 'Upcoming' && startDate <= now && endDate > now) status = 'Ongoing';
+        if (status === 'Upcoming' && endDate <= now) status = 'Completed';
+        html += `<tr><td>${asset?.name || 'N/A'}</td><td>${emp?.name || 'N/A'}</td>
+            <td>${b.start.replace('T', ' ')}</td><td>${b.end.replace('T', ' ')}</td>
+            <td><span class="status-badge status-reserved">${status}</span></td>
+            <td><button class="btn btn-sm btn-danger" onclick="cancelBooking(${b.id})"><i class="fas fa-times"></i> Cancel</button></td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function cancelBooking(id) {
+    const booking = state.bookings.find(b => b.id === id);
+    if (booking) {
+        booking.status = 'Cancelled';
+        saveState();
+        showToast('Booking cancelled', 'warning');
+        addLog(state.currentUser.name, 'Cancelled booking #' + id);
+        renderAll();
+    }
+}
+
+// ===== MAINTENANCE =====
+function raiseMaintenance() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'raise_maintenance')) {
+        showToast('❌ You don\'t have permission to raise maintenance requests', 'error');
+        return;
+    }
+    const assetId = parseInt(document.getElementById('maintAsset').value);
+    const issue = document.getElementById('maintIssue').value.trim();
+    const priority = document.getElementById('maintPriority').value;
+    
+    if (!assetId || !issue) { showToast('Please select asset and describe issue', 'error'); return; }
+    state.maintenance.push({
+        id: state.nextId++,
+        assetId, issue, priority,
+        status: 'Pending',
+        raisedAt: new Date().toISOString().split('T')[0]
+    });
+    saveState();
+    closeModal('maintenanceModal');
+    document.getElementById('maintAsset').value = '';
+    document.getElementById('maintIssue').value = '';
+    showToast('Maintenance request raised', 'success');
+    addLog(state.currentUser.name, 'Raised maintenance for ' + (state.assets.find(a => a.id === assetId)?.tag || ''));
+    addNotification('Maintenance request raised', 'warning');
+    renderAll();
+}
+
+function renderMaintenance() {
+    const container = document.getElementById('maintenanceList');
+    if (!state.maintenance.length) {
+        container.innerHTML = '<p class="text-muted">No maintenance requests yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Asset</th><th>Issue</th><th>Priority</th><th>Status</th><th>Actions</th></tr></thead><tbody>`;
+    state.maintenance.forEach(m => {
+        const asset = state.assets.find(a => a.id === m.assetId);
+        const statusClass = 'status-' + m.status.toLowerCase();
+        const role = state.currentUser ? state.currentUser.role : 'Employee';
+        const canApprove = hasPermission(role, 'approve_maintenance');
+        html += `<tr><td>${asset?.tag || 'N/A'}</td><td>${m.issue}</td><td>${m.priority}</td>
+            <td><span class="status-badge ${statusClass}">${m.status}</span></td>
+            <td>
+                ${m.status === 'Pending' && canApprove ? `<button class="btn btn-sm btn-success" onclick="approveMaint(${m.id})"><i class="fas fa-check"></i> Approve</button>` : ''}
+                ${m.status === 'Approved' && canApprove ? `<button class="btn btn-sm btn-primary" onclick="resolveMaint(${m.id})"><i class="fas fa-check-double"></i> Resolve</button>` : ''}
+            </td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+function approveMaint(id) {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'approve_maintenance')) {
+        showToast('❌ Only Admin and Asset Manager can approve maintenance', 'error');
+        return;
+    }
+    const maint = state.maintenance.find(m => m.id === id);
+    if (!maint) return;
+    maint.status = 'Approved';
+    const asset = state.assets.find(a => a.id === maint.assetId);
+    if (asset) asset.status = 'Under Maintenance';
+    saveState();
+    showToast('Maintenance approved', 'success');
+    addLog(state.currentUser.name, 'Approved maintenance #' + id);
+    addNotification('Maintenance approved', 'success');
+    renderAll();
+}
+
+function resolveMaint(id) {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'approve_maintenance')) {
+        showToast('❌ Only Admin and Asset Manager can resolve maintenance', 'error');
+        return;
+    }
+    const maint = state.maintenance.find(m => m.id === id);
+    if (!maint) return;
+    maint.status = 'Resolved';
+    const asset = state.assets.find(a => a.id === maint.assetId);
+    if (asset) asset.status = 'Available';
+    saveState();
+    showToast('Maintenance resolved', 'success');
+    addLog(state.currentUser.name, 'Resolved maintenance #' + id);
+    renderAll();
+}
+
+// ===== AUDIT =====
+function createAudit() {
+    const role = state.currentUser ? state.currentUser.role : 'Employee';
+    if (!hasPermission(role, 'create_audit')) {
+        showToast('❌ Only Admin can create audit cycles', 'error');
+        return;
+    }
+    const scope = document.getElementById('auditScope').value.trim();
+    const date = document.getElementById('auditDate').value;
+    const auditorIds = Array.from(document.getElementById('auditAuditors').selectedOptions).map(o => parseInt(o.value)).filter(v => v);
+    
+    if (!scope || !date) { showToast('Scope and date are required', 'error'); return; }
+    state.audits.push({
+        id: state.nextId++,
+        scope, date, auditorIds,
+        status: 'In Progress',
+        items: [],
+        discrepancies: 0
+    });
+    saveState();
+    closeModal('auditModal');
+    document.getElementById('auditScope').value = '';
+    document.getElementById('auditDate').value = '';
+    showToast('Audit cycle created', 'success');
+    addLog(state.currentUser.name, 'Created audit: ' + scope);
+    renderAll();
+}
+
+function renderAudits() {
+    const container = document.getElementById('auditList');
+    if (!state.audits.length) {
+        container.innerHTML = '<p class="text-muted">No audit cycles yet</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Cycle</th><th>Scope</th><th>Auditors</th><th>Status</th><th>Discrepancy</th></tr></thead><tbody>`;
+    state.audits.forEach(a => {
+        const auditors = a.auditorIds.map(id => state.users.find(u => u.id === id)?.name || 'Unknown').join(', ');
+        html += `<tr><td>Audit #${a.id}</td><td>${a.scope}</td><td>${auditors || 'None'}</td>
+            <td><span class="status-badge status-reserved">${a.status}</span></td>
+            <td>${a.discrepancies} found</td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+// ===== REPORTS WITH EXPORT (Download to PC) =====
+function generateReport() {
+    const deptData = {};
+    state.allocations.forEach(al => {
+        const dept = al.department || 'Unknown';
+        deptData[dept] = (deptData[dept] || 0) + 1;
+    });
+    let deptHtml = '<p class="text-muted">No allocation data</p>';
+    if (Object.keys(deptData).length) {
+        deptHtml = '<table><thead><tr><th>Department</th><th>Allocations</th></tr></thead><tbody>';
+        for (const [dept, count] of Object.entries(deptData)) {
+            deptHtml += `<tr><td>${dept}</td><td>${count}</td></tr>`;
+        }
+        deptHtml += '</tbody></table>';
+    }
+    document.getElementById('deptAllocationReport').innerHTML = deptHtml;
+    document.getElementById('mostUsed').textContent = state.assets.length ? state.assets.reduce((a, b) => a.cost > b.cost ? a : b).name : '—';
+    document.getElementById('maintenanceFreq').textContent = state.maintenance.length;
+}
+
+function exportPDF() {
+    try {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'pt', 'a4');
+        
+        // Title
+        doc.setFontSize(20);
+        doc.text('AssetFlow Report', 40, 60);
+        doc.setFontSize(12);
+        doc.text('Generated: ' + new Date().toLocaleString(), 40, 85);
+        doc.text('Organization: AssetFlow Enterprise', 40, 105);
+        
+        // Asset Summary
+        doc.setFontSize(14);
+        doc.text('Asset Summary (' + state.assets.length + ' assets)', 40, 140);
+        doc.setFontSize(10);
+        let y = 160;
+        state.assets.forEach(a => {
+            doc.text(`${a.tag} | ${a.name} | ${a.category} | ${a.status} | ${a.location || 'N/A'}`, 40, y);
+            y += 16;
+            if (y > 700) { doc.addPage(); y = 40; }
+        });
+        
+        // Allocations
+        if (state.allocations.length) {
+            doc.addPage();
+            doc.setFontSize(14);
+            doc.text('Allocations (' + state.allocations.length + ' active)', 40, 60);
+            doc.setFontSize(10);
+            let y2 = 80;
+            state.allocations.forEach(al => {
+                const asset = state.assets.find(a => a.id === al.assetId);
+                const emp = state.users.find(u => u.id === al.employeeId);
+                doc.text(`${asset?.tag || 'N/A'} -> ${emp?.name || 'N/A'} (${al.expectedReturn || 'No return date'})`, 40, y2);
+                y2 += 16;
+                if (y2 > 700) { doc.addPage(); y2 = 40; }
+            });
+        }
+        
+        // Bookings
+        if (state.bookings.length) {
+            doc.addPage();
+            doc.setFontSize(14);
+            doc.text('Bookings (' + state.bookings.length + ' total)', 40, 60);
+            doc.setFontSize(10);
+            let y3 = 80;
+            state.bookings.forEach(b => {
+                const asset = state.assets.find(a => a.id === b.resourceId);
+                const emp = state.users.find(u => u.id === b.employeeId);
+                doc.text(`${asset?.name || 'N/A'} booked by ${emp?.name || 'N/A'} (${b.status})`, 40, y3);
+                y3 += 16;
+                if (y3 > 700) { doc.addPage(); y3 = 40; }
+            });
+        }
+        
+        // Footer
+        doc.setFontSize(8);
+        doc.text('Generated by AssetFlow v1.0', 40, doc.internal.pageSize.height - 20);
+        
+        // Save to PC
+        doc.save('AssetFlow_Report_' + new Date().toISOString().split('T')[0] + '.pdf');
+        showToast('✅ PDF downloaded successfully!', 'success');
+        addLog(state.currentUser.name, 'Exported PDF report');
+    } catch(e) {
+        showToast('Error generating PDF: ' + e.message, 'error');
+    }
+}
+
+function exportExcel() {
+    try {
+        const wb = XLSX.utils.book_new();
+        
+        // Assets sheet
+        const assetData = [['Tag', 'Name', 'Category', 'Serial', 'Location', 'Status', 'Cost', 'Condition', 'Bookable']];
+        state.assets.forEach(a => {
+            assetData.push([a.tag, a.name, a.category, a.serial || '', a.location || '', a.status, a.cost, a.condition, a.bookable]);
+        });
+        const ws1 = XLSX.utils.aoa_to_sheet(assetData);
+        XLSX.utils.book_append_sheet(wb, ws1, 'Assets');
+        
+        // Allocations sheet
+        if (state.allocations.length) {
+            const allocData = [['Asset', 'Allocated To', 'Department', 'Expected Return', 'Status', 'Allocated At']];
+            state.allocations.forEach(al => {
+                const asset = state.assets.find(a => a.id === al.assetId);
+                const emp = state.users.find(u => u.id === al.employeeId);
+                allocData.push([asset?.tag || 'N/A', emp?.name || 'N/A', al.department || '', al.expectedReturn || '', al.status, al.allocatedAt]);
+            });
+            const ws2 = XLSX.utils.aoa_to_sheet(allocData);
+            XLSX.utils.book_append_sheet(wb, ws2, 'Allocations');
+        }
+        
+        // Bookings sheet
+        if (state.bookings.length) {
+            const bookData = [['Resource', 'Booked By', 'Start', 'End', 'Status']];
+            state.bookings.forEach(b => {
+                const asset = state.assets.find(a => a.id === b.resourceId);
+                const emp = state.users.find(u => u.id === b.employeeId);
+                bookData.push([asset?.name || 'N/A', emp?.name || 'N/A', b.start.replace('T', ' '), b.end.replace('T', ' '), b.status]);
+            });
+            const ws3 = XLSX.utils.aoa_to_sheet(bookData);
+            XLSX.utils.book_append_sheet(wb, ws3, 'Bookings');
+        }
+        
+        // Maintenance sheet
+        if (state.maintenance.length) {
+            const maintData = [['Asset', 'Issue', 'Priority', 'Status', 'Raised At']];
+            state.maintenance.forEach(m => {
+                const asset = state.assets.find(a => a.id === m.assetId);
+                maintData.push([asset?.tag || 'N/A', m.issue, m.priority, m.status, m.raisedAt]);
+            });
+            const ws4 = XLSX.utils.aoa_to_sheet(maintData);
+            XLSX.utils.book_append_sheet(wb, ws4, 'Maintenance');
+        }
+        
+        // Save to PC
+        XLSX.writeFile(wb, 'AssetFlow_Report_' + new Date().toISOString().split('T')[0] + '.xlsx');
+        showToast('✅ Excel downloaded successfully!', 'success');
+        addLog(state.currentUser.name, 'Exported Excel report');
+    } catch(e) {
+        showToast('Error generating Excel: ' + e.message, 'error');
+    }
+}
+
+// ===== LOGS =====
+function renderLogs() {
+    const container = document.getElementById('logList');
+    if (!state.logs.length) {
+        container.innerHTML = '<p class="text-muted">No logs yet</p>';
+        return;
+    }
+    let html = '';
+    state.logs.slice(0, 30).forEach(l => {
+        html += `<div><i class="fas fa-user-cog"></i> ${l.user} - ${l.action} <span class="text-muted">${new Date(l.timestamp).toLocaleString()}</span></div>`;
+    });
+    container.innerHTML = html;
+}
+
+// ===== KPI & OVERDUE =====
+function updateKPIs() {
+    const available = state.assets.filter(a => a.status === 'Available').length;
+    const allocated = state.assets.filter(a => a.status === 'Allocated').length;
+    const maintToday = state.maintenance.filter(m => m.status === 'Pending').length;
+    const activeBookings = state.bookings.filter(b => b.status !== 'Cancelled' && b.status !== 'Completed').length;
+    const pendingTransfers = state.allocations.filter(a => a.status === 'Requested').length;
+    const now = new Date();
+    const upcomingReturns = state.allocations.filter(a => {
+        if (a.status !== 'Active') return false;
+        if (!a.expectedReturn) return false;
+        return new Date(a.expectedReturn) > now;
+    }).length;
+    
+    document.getElementById('kpiAvailable').textContent = available;
+    document.getElementById('kpiAllocated').textContent = allocated;
+    document.getElementById('kpiMaintenance').textContent = maintToday;
+    document.getElementById('kpiBookings').textContent = activeBookings;
+    document.getElementById('kpiTransfers').textContent = pendingTransfers;
+    document.getElementById('kpiReturns').textContent = upcomingReturns;
+    
+    const overdue = state.allocations.filter(a => {
+        if (a.status !== 'Active') return false;
+        if (!a.expectedReturn) return false;
+        return new Date(a.expectedReturn) < now;
+    });
+    document.getElementById('overdueCount').textContent = overdue.length;
+    const container = document.getElementById('overdueList');
+    if (!overdue.length) {
+        container.innerHTML = '<p class="text-muted">No overdue returns</p>';
+        return;
+    }
+    let html = `<table><thead><tr><th>Asset</th><th>Allocated To</th><th>Expected Return</th></tr></thead><tbody>`;
+    overdue.forEach(al => {
+        const asset = state.assets.find(a => a.id === al.assetId);
+        const emp = state.users.find(u => u.id === al.employeeId);
+        html += `<tr><td>${asset?.tag || 'N/A'}</td><td>${emp?.name || 'N/A'}</td><td>${al.expectedReturn}</td></tr>`;
+    });
+    html += '</tbody></table>';
+    container.innerHTML = html;
+}
+
+// ===== RENDER ALL =====
+function renderAll() {
+    populateDeptSelects();
+    populateCategorySelects();
+    populateEmployeeSelects();
+    populateAssetSelects();
+    renderDepartments();
+    renderCategories();
+    renderEmployees();
+    renderAssets();
+    renderAllocations();
+    renderBookings();
+    renderMaintenance();
+    renderAudits();
+    renderLogs();
+    updateKPIs();
+    updateNotifBadge();
+    if (document.getElementById('screen-reports').classList.contains('hidden') === false) {
+        generateReport();
+    }
+    saveState();
+}
+
+// ===== HAMBURGER =====
+document.getElementById('hamburgerBtn').addEventListener('click', function() {
+    document.getElementById('sidebar').classList.toggle('open');
+});
+
+// ===== INIT =====
+loadState();
+
+setTimeout(() => {
+    if (state.currentUser && state.currentUser.email) {
+        document.getElementById('loginScreen').style.display = 'none';
+        document.getElementById('appContainer').style.display = 'flex';
+        updateUserUI();
+        updateNavigation();
+        updateActionButtons();
+        renderAll();
+    } else {
+        document.getElementById('loginScreen').style.display = 'flex';
+        document.getElementById('appContainer').style.display = 'none';
+    }
+}, 100);
+</script>
+</body>
+</html>
